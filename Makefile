@@ -29,9 +29,12 @@ LEX_C    := $(BUILD_DIR)/lex.yy.c
 
 OBJECTS += $(BUILD_DIR)/parser.tab.o $(BUILD_DIR)/lex.yy.o
 
-.PHONY: all clean run
+.PHONY: all clean run lsp
 
 all: $(TARGET)
+
+lsp: $(TARGET)
+	$(CURDIR)/$(TARGET) --lsp
 
 $(TARGET): $(OBJECTS)
 	$(CC) $(OBJECTS) $(LDFLAGS) -o $@

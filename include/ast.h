@@ -5,10 +5,12 @@
 /* Tipos escalares y tipos de arreglo (un arreglo por cada tipo escalar). */
 typedef enum {
     TIPO_ENTERO,
+    TIPO_DECIMAL,
     TIPO_MENSAJE,
     TIPO_SIGNO,
     TIPO_VERACIDAD,
     TIPO_ARREGLO_ENTERO,
+    TIPO_ARREGLO_DECIMAL,
     TIPO_ARREGLO_MENSAJE,
     TIPO_ARREGLO_SIGNO,
     TIPO_ARREGLO_VERACIDAD,
@@ -23,8 +25,8 @@ Tipo        tipo_arreglo(Tipo elemento);
 /* Expresion: literal, identificador, comparacion, operacion logica,
  * literal de arreglo o acceso a un elemento por indice. */
 typedef enum {
-    EXPR_ENTERO, EXPR_MENSAJE, EXPR_SIGNO, EXPR_VERACIDAD, EXPR_IDENT,
-    EXPR_COMPARACION, EXPR_OR, EXPR_ARITMETICA, EXPR_NEGATIVO,
+    EXPR_ENTERO, EXPR_DECIMAL, EXPR_MENSAJE, EXPR_SIGNO, EXPR_VERACIDAD, EXPR_IDENT,
+    EXPR_COMPARACION, EXPR_OR, EXPR_AND, EXPR_ARITMETICA, EXPR_NEGATIVO,
     EXPR_ARREGLO, EXPR_INDICE
 } ClaseExpr;
 
@@ -48,7 +50,10 @@ typedef enum {
     SENT_CONDICIONAL,
     SENT_MOSTRAR,
     SENT_AGREGAR,
-    SENT_QUITAR
+    SENT_QUITAR,
+    SENT_LEER,
+    SENT_PARA,
+    SENT_MIENTRAS
 } ClaseSent;
 
 typedef struct Sentencia {
@@ -59,6 +64,8 @@ typedef struct Sentencia {
     Expr*     valor;          /* NULL en "variable:entero x;" */
     struct Sentencia* cuerpo; /* lista de instrucciones de una funcion */
     struct Sentencia* alternativa; /* rama else de un condicional */
+    struct Sentencia* inicializacion; /* inicializador de un ciclo para */
+    struct Sentencia* actualizacion; /* actualizacion de un ciclo para */
     int       linea;
     struct Sentencia* siguiente;   /* lista enlazada: la raiz Programa es esta lista */
 } Sentencia;
@@ -76,6 +83,9 @@ Expr*      nueva_expr_unaria(ClaseExpr clase, char* operador, Expr* operando,
                              int linea);
 Sentencia* nueva_condicional(Expr* condicion, Sentencia* cuerpo,
                              Sentencia* alternativa, int linea);
+Sentencia* nueva_para(Sentencia* inicializacion, Expr* condicion,
+                      Sentencia* actualizacion, Sentencia* cuerpo, int linea);
+Sentencia* nueva_mientras(Expr* condicion, Sentencia* cuerpo, int linea);
 
 Expr*      nueva_expr_arreglo(Expr* elementos, int linea);
 Expr*      nueva_expr_indice(Expr* arreglo, Expr* indice, int linea);
@@ -83,6 +93,7 @@ Expr*      anexar_expresion(Expr* inicio, Expr* nueva);
 Sentencia* nueva_agregar(char* id, Expr* valor, int linea);
 Sentencia* nueva_quitar(char* id, int linea);
 Sentencia* nueva_mostrar(Expr* valor, int linea);
+Sentencia* nueva_leer(char* id, int linea);
 
 void       agregar_sentencia(Sentencia* s);
 

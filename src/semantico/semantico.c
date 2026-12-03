@@ -30,6 +30,14 @@ static void error(int linea, const char* fmt, ...) {
     if (n_errores < MAX_ERRORES) mensajes[n_errores++] = copiar_cadena(completo);
 }
 
+static int tipo_numerico(Tipo tipo) {
+    return tipo == TIPO_ENTERO || tipo == TIPO_DECIMAL;
+}
+
+static int tipos_compatibles(Tipo destino, Tipo origen) {
+    return destino == origen || (destino == TIPO_DECIMAL && origen == TIPO_ENTERO);
+}
+
 static Tipo tipo_de(Expr* e) {
     if (e->clase == EXPR_IDENT) {
         Simbolo* s = buscar_simbolo(e->texto);
@@ -65,6 +73,8 @@ static Tipo tipo_de(Expr* e) {
         return e->tipo;
     }
 
+    if (e->clase == EXPR_DECIMAL) return e->tipo;
+
     if (e->clase == EXPR_INDICE) {
         Tipo tipo_arreglo_expr = tipo_de(e->izquierda);
         if (tipo_arreglo_expr == TIPO_DESCONOCIDO) return TIPO_DESCONOCIDO;
@@ -88,33 +98,43 @@ static Tipo tipo_de(Expr* e) {
         Tipo derecha = tipo_de(e->derecha);
         if (izquierda == TIPO_DESCONOCIDO || derecha == TIPO_DESCONOCIDO)
             return TIPO_DESCONOCIDO;
-        if (izquierda != TIPO_ENTERO || derecha != TIPO_ENTERO) {
-            error(e->linea, "el operador '%s' solo admite valores de tipo entero", e->texto);
+        if (!tipo_numerico(izquierda) || !tipo_numerico(derecha)) {
+            error(e->linea, "el operador '%s' solo admite valores numericos", e->texto);
             return TIPO_DESCONOCIDO;
         }
-        e->tipo = TIPO_ENTERO;
+        if (strcmp(e->texto, "%") == 0 &&
+            (izquierda != TIPO_ENTERO || derecha != TIPO_ENTERO)) {
+            error(e->linea, "el operador '%%' solo admite valores enteros");
+            return TIPO_DESCONOCIDO;
+        }
+        if (strcmp(e->texto, "%") == 0) {
+            e->tipo = TIPO_ENTERO;
+            return e->tipo;
+        }
+        e->tipo = izquierda == TIPO_DECIMAL || derecha == TIPO_DECIMAL
+                      ? TIPO_DECIMAL : TIPO_ENTERO;
         return e->tipo;
     }
 
     if (e->clase == EXPR_NEGATIVO) {
         Tipo operando = tipo_de(e->izquierda);
         if (operando == TIPO_DESCONOCIDO) return TIPO_DESCONOCIDO;
-        if (operando != TIPO_ENTERO) {
-            error(e->linea, "el operador unario '-' solo admite valores de tipo entero");
+        if (!tipo_numerico(operando)) {
+            error(e->linea, "el operador unario '-' solo admite valores numericos");
             return TIPO_DESCONOCIDO;
         }
-        e->tipo = TIPO_ENTERO;
+        e->tipo = operando;
         return e->tipo;
     }
 
-    if (e->clase == EXPR_COMPARACION || e->clase == EXPR_OR) {
+    if (e->clase == EXPR_COMPARACION || e->clase == EXPR_OR || e->clase == EXPR_AND) {
         Tipo izquierda = tipo_de(e->izquierda);
         Tipo derecha = tipo_de(e->derecha);
         if (izquierda == TIPO_DESCONOCIDO || derecha == TIPO_DESCONOCIDO)
             return TIPO_DESCONOCIDO;
-        if (e->clase == EXPR_OR) {
+        if (e->clase == EXPR_OR || e->clase == EXPR_AND) {
             if (izquierda != TIPO_VERACIDAD || derecha != TIPO_VERACIDAD) {
-                error(e->linea, "el operador 'or' requiere operandos de tipo veracidad");
+                error(e->linea, "el operador '%s' requiere operandos de tipo veracidad", e->texto);
                 return TIPO_DESCONOCIDO;
             }
         } else {
@@ -122,15 +142,16 @@ static Tipo tipo_de(Expr* e) {
                 error(e->linea, "no se pueden comparar arreglos");
                 return TIPO_DESCONOCIDO;
             }
-            if (izquierda != derecha) {
+            if (izquierda != derecha &&
+                !(tipo_numerico(izquierda) && tipo_numerico(derecha))) {
                 error(e->linea, "no se pueden comparar valores de tipo %s y %s",
                       nombre_tipo(izquierda), nombre_tipo(derecha));
                 return TIPO_DESCONOCIDO;
             }
             if ((strcmp(e->texto, ">") == 0 || strcmp(e->texto, "<") == 0 ||
                  strcmp(e->texto, ">=") == 0 || strcmp(e->texto, "<=") == 0) &&
-                izquierda != TIPO_ENTERO) {
-                error(e->linea, "el operador '%s' solo admite valores de tipo entero", e->texto);
+                !tipo_numerico(izquierda)) {
+                error(e->linea, "el operador '%s' solo admite valores numericos", e->texto);
                 return TIPO_DESCONOCIDO;
             }
         }
@@ -169,10 +190,39 @@ static void validar_llamadas(Sentencia* lista) {
             validar_llamadas(s->cuerpo);
             validar_llamadas(s->alternativa);
         }
+        if (s->clase == SENT_PARA || s->clase == SENT_MIENTRAS)
+            validar_llamadas(s->cuerpo);
     }
 }
 
 static void analizar_lista(Sentencia* lista, int dentro_funcion);
+
+static void analizar_ciclo(Sentencia* s, int dentro_funcion) {
+    EstadoSimbolos* estado_exterior = guardar_estado_simbolos();
+    iniciar_ambito();
+
+    if (s->clase == SENT_PARA && s->inicializacion)
+        analizar_lista(s->inicializacion, dentro_funcion);
+
+    Tipo tipo_condicion = tipo_de(s->valor);
+    if (tipo_condicion != TIPO_DESCONOCIDO && tipo_condicion != TIPO_VERACIDAD)
+        error(s->valor->linea, "la condicion del ciclo debe ser de tipo veracidad, no %s",
+              nombre_tipo(tipo_condicion));
+
+    EstadoSimbolos* estado_cuerpo = guardar_estado_simbolos();
+    iniciar_ambito();
+    analizar_lista(s->cuerpo, dentro_funcion);
+    terminar_ambito();
+    restaurar_estado_simbolos(estado_cuerpo);
+    liberar_estado_simbolos(estado_cuerpo);
+
+    if (s->clase == SENT_PARA && s->actualizacion)
+        analizar_lista(s->actualizacion, dentro_funcion);
+
+    terminar_ambito();
+    restaurar_estado_simbolos(estado_exterior);
+    liberar_estado_simbolos(estado_exterior);
+}
 
 static void analizar_condicional(Sentencia* s, int dentro_funcion) {
     Tipo tipo_condicion = tipo_de(s->valor);
@@ -202,6 +252,10 @@ static void analizar_lista(Sentencia* lista, int dentro_funcion) {
             analizar_condicional(s, dentro_funcion);
             continue;
         }
+        if (s->clase == SENT_PARA || s->clase == SENT_MIENTRAS) {
+            analizar_ciclo(s, dentro_funcion);
+            continue;
+        }
         if (s->clase == SENT_MOSTRAR) {
             tipo_de(s->valor);
             continue;
@@ -224,7 +278,7 @@ static void analizar_lista(Sentencia* lista, int dentro_funcion) {
                 } else {
                     Tipo tv = tipo_de(s->valor);
                     if (tv == TIPO_DESCONOCIDO) ok = 0;
-                    else if (tv != s->tipo) {
+                    else if (!tipos_compatibles(s->tipo, tv)) {
                         error(s->linea, "tipo incompatible: '%s' es %s pero se le da un valor de tipo %s",
                               s->id, nombre_tipo(s->tipo), nombre_tipo(tv));
                         ok = 0;
@@ -234,6 +288,17 @@ static void analizar_lista(Sentencia* lista, int dentro_funcion) {
             }
             if (!previo)
                 declarar_simbolo(s->id, s->tipo, s->es_constante, s->valor != NULL && ok, valor, s->linea);
+        } else if (s->clase == SENT_LEER) {
+            Simbolo* destino = buscar_simbolo(s->id);
+            if (!destino) {
+                error(s->linea, "la variable '%s' no ha sido declarada", s->id);
+            } else if (destino->es_constante) {
+                error(s->linea, "'%s' es una constante y no se puede leer", s->id);
+            } else if (es_tipo_arreglo(destino->tipo)) {
+                error(s->linea, "no se puede leer directamente un arreglo");
+            } else {
+                asignar_valor(destino, "entrada");
+            }
         } else if (s->clase == SENT_AGREGAR) {
             Simbolo* dest = buscar_simbolo(s->id);
             if (!dest) {
@@ -294,7 +359,7 @@ static void analizar_lista(Sentencia* lista, int dentro_funcion) {
                     error(s->linea, "solo un arreglo puede recibir un literal vacio []");
                     continue;
                 }
-            } else if (tv != TIPO_DESCONOCIDO && tv != dest->tipo) {
+            } else if (tv != TIPO_DESCONOCIDO && !tipos_compatibles(dest->tipo, tv)) {
                 error(s->linea, "tipo incompatible: '%s' es %s pero se le da un valor de tipo %s",
                       s->id, nombre_tipo(dest->tipo), nombre_tipo(tv));
                 continue;

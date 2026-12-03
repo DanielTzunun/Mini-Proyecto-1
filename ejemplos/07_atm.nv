@@ -1,0 +1,64 @@
+constante:entero clave = 1234;
+variable:entero pin = 0;
+variable:veracidad autenticado = falso;
+variable:decimal saldo = 250.00;
+
+para (variable:entero intento = 0; intento < 3 and autenticado == falso; guardar intento + 1 en intento) {
+    mostrar "Ingresa tu PIN de 4 digitos:";
+    leer pin;
+    if (pin == clave) {
+        guardar verdadero en autenticado;
+    } else {
+        mostrar "PIN incorrecto.";
+    }
+}
+
+if (autenticado) {
+    variable:entero opcion = 0;
+    mientras (opcion != 4) {
+        mostrar "1. Consultar saldo";
+        mostrar "2. Depositar";
+        mostrar "3. Retirar";
+        mostrar "4. Salir";
+        leer opcion;
+
+        if (opcion == 1) {
+            mostrar "Saldo actual:";
+            mostrar saldo;
+        } else {
+            if (opcion == 2) {
+                variable:decimal deposito = 0.0;
+                mostrar "Monto a depositar:";
+                leer deposito;
+                if (deposito > 0) {
+                    guardar saldo + deposito en saldo;
+                    mostrar "Deposito realizado.";
+                } else {
+                    mostrar "El monto debe ser positivo.";
+                }
+            } else {
+                if (opcion == 3) {
+                    variable:decimal retiro = 0.0;
+                    mostrar "Monto a retirar:";
+                    leer retiro;
+                    if (retiro > 0) {
+                        if (retiro <= saldo) {
+                            guardar saldo - retiro en saldo;
+                            mostrar "Retiro realizado.";
+                        } else {
+                            mostrar "Saldo insuficiente.";
+                        }
+                    } else {
+                        mostrar "El monto debe ser positivo.";
+                    }
+                } else {
+                    if (opcion != 4) {
+                        mostrar "Opcion no valida.";
+                    }
+                }
+            }
+        }
+    }
+} else {
+    mostrar "Cuenta bloqueada por exceder los intentos.";
+}

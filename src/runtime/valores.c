@@ -8,6 +8,7 @@
 static Tipo tipo_de_valor(const Valor* v) {
     switch (v->clase) {
         case VAL_ENTERO:    return TIPO_ENTERO;
+        case VAL_DECIMAL:   return TIPO_DECIMAL;
         case VAL_MENSAJE:   return TIPO_MENSAJE;
         case VAL_SIGNO:     return TIPO_SIGNO;
         case VAL_VERACIDAD: return TIPO_VERACIDAD;
@@ -20,6 +21,13 @@ Valor valor_entero(int v) {
     Valor r = {0};
     r.clase = VAL_ENTERO;
     r.entero = v;
+    return r;
+}
+
+Valor valor_decimal(double v) {
+    Valor r = {0};
+    r.clase = VAL_DECIMAL;
+    r.decimal = v;
     return r;
 }
 
@@ -52,6 +60,7 @@ Valor valor_por_defecto(Tipo tipo) {
         case TIPO_MENSAJE:   return valor_texto(VAL_MENSAJE, "");
         case TIPO_SIGNO:     return valor_texto(VAL_SIGNO, "");
         case TIPO_VERACIDAD: return valor_booleano(0);
+        case TIPO_DECIMAL:   return valor_decimal(0.0);
         default:             return valor_entero(0);
     }
 }
@@ -62,6 +71,7 @@ Valor valor_copiar(const Valor* v) {
 
     r.clase = v->clase;
     r.entero = v->entero;
+    r.decimal = v->decimal;
     r.booleano = v->booleano;
     r.tipo_elemento = v->tipo_elemento;
     if (v->texto) r.texto = copiar_cadena(v->texto);
@@ -136,6 +146,9 @@ void valor_imprimir(const Valor* v) {
         case VAL_ENTERO:
             printf("%d", v->entero);
             break;
+        case VAL_DECIMAL:
+            printf("%.15g", v->decimal);
+            break;
         case VAL_MENSAJE:
         case VAL_SIGNO:
             printf("%s", v->texto ? v->texto : "");
@@ -158,11 +171,16 @@ void valor_imprimir(const Valor* v) {
 }
 
 int valores_iguales(const Valor* a, const Valor* b) {
+    if ((a->clase == VAL_ENTERO || a->clase == VAL_DECIMAL) &&
+        (b->clase == VAL_ENTERO || b->clase == VAL_DECIMAL))
+        return valor_a_decimal(a) == valor_a_decimal(b);
     if (a->clase != b->clase) return 0;
 
     switch (a->clase) {
         case VAL_ENTERO:
             return a->entero == b->entero;
+        case VAL_DECIMAL:
+            return a->decimal == b->decimal;
         case VAL_VERACIDAD:
             return a->booleano == b->booleano;
         case VAL_MENSAJE:
@@ -184,4 +202,8 @@ int valores_iguales(const Valor* a, const Valor* b) {
 
 int valor_a_entero(const Valor* v) {
     return v->clase == VAL_ENTERO ? v->entero : 0;
+}
+
+double valor_a_decimal(const Valor* v) {
+    return v->clase == VAL_DECIMAL ? v->decimal : (double)valor_a_entero(v);
 }

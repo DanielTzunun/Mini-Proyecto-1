@@ -5,11 +5,13 @@
 static const char* nombre_expr(const Expr* e) {
     switch (e->clase) {
         case EXPR_ENTERO:      return "LitEntero";
+        case EXPR_DECIMAL:     return "LitDecimal";
         case EXPR_MENSAJE:     return "LitMensaje";
         case EXPR_SIGNO:       return "LitSigno";
         case EXPR_VERACIDAD:   return "LitVeracidad";
         case EXPR_COMPARACION: return "Comparacion";
         case EXPR_OR:          return "O";
+        case EXPR_AND:         return "Y";
         case EXPR_ARITMETICA:  return "Aritmetica";
         case EXPR_NEGATIVO:    return "Negativo";
         case EXPR_ARREGLO:     return "Arreglo";
@@ -25,7 +27,7 @@ static int contar_elementos(const Expr* e) {
 }
 
 static void detalle_expr(const Expr* e, char* buf, size_t n) {
-    if (e->clase == EXPR_COMPARACION || e->clase == EXPR_OR ||
+    if (e->clase == EXPR_COMPARACION || e->clase == EXPR_OR || e->clase == EXPR_AND ||
         e->clase == EXPR_ARITMETICA || e->clase == EXPR_NEGATIVO) {
         snprintf(buf, n, "%s", e->texto);
     } else if (e->clase == EXPR_ARREGLO) {
@@ -60,6 +62,12 @@ static void detalle_sent(const Sentencia* s, char* buf, size_t n) {
         snprintf(buf, n, "quitar de %s", s->id);
     else if (s->clase == SENT_MOSTRAR)
         snprintf(buf, n, "mostrar");
+    else if (s->clase == SENT_LEER)
+        snprintf(buf, n, "leer %s", s->id);
+    else if (s->clase == SENT_PARA)
+        snprintf(buf, n, "para");
+    else if (s->clase == SENT_MIENTRAS)
+        snprintf(buf, n, "mientras");
     else
         snprintf(buf, n, "llamada %s()", s->id);
 }
@@ -107,6 +115,7 @@ static void imprimir_lista_arbol(const Sentencia* lista, int nivel) {
                        s->valor->clase == EXPR_INDICE ||
                        s->valor->clase == EXPR_COMPARACION ||
                        s->valor->clase == EXPR_OR ||
+                       s->valor->clase == EXPR_AND ||
                        s->valor->clase == EXPR_ARITMETICA ||
                        s->valor->clase == EXPR_NEGATIVO) {
                 printf("%*s  Valor:\n", nivel * 2, "");
@@ -117,8 +126,17 @@ static void imprimir_lista_arbol(const Sentencia* lista, int nivel) {
                        nombre_expr(s->valor), valor);
             }
         }
-        if (s->clase == SENT_FUNCION || s->clase == SENT_CONDICIONAL)
+        if (s->clase == SENT_PARA && s->inicializacion) {
+            printf("%*s  Inicializacion:\n", nivel * 2, "");
+            imprimir_lista_arbol(s->inicializacion, nivel + 2);
+        }
+        if (s->clase == SENT_FUNCION || s->clase == SENT_CONDICIONAL ||
+            s->clase == SENT_PARA || s->clase == SENT_MIENTRAS)
             imprimir_lista_arbol(s->cuerpo, nivel + 1);
+        if (s->clase == SENT_PARA && s->actualizacion) {
+            printf("%*s  Actualizacion:\n", nivel * 2, "");
+            imprimir_lista_arbol(s->actualizacion, nivel + 2);
+        }
         if (s->clase == SENT_CONDICIONAL && s->alternativa) {
             printf("%*s- else\n", nivel * 2, "");
             imprimir_lista_arbol(s->alternativa, nivel + 1);
@@ -142,11 +160,21 @@ static void imprimir_lista_tabla(const Sentencia* lista, int padre, int* siguien
                             s->clase == SENT_CONDICIONAL ? "Condicional" :
                             s->clase == SENT_AGREGAR ? "Agregar" :
                             s->clase == SENT_QUITAR ? "Quitar" :
-                            s->clase == SENT_MOSTRAR ? "Mostrar" : "Llamada";
+                            s->clase == SENT_MOSTRAR ? "Mostrar" :
+                            s->clase == SENT_LEER ? "Leer" :
+                            s->clase == SENT_PARA ? "Para" :
+                            s->clase == SENT_MIENTRAS ? "Mientras" : "Llamada";
         printf("%-4d %-14s %-6d %-34s %-5d\n", id_sent, clase, padre, detalle, s->linea);
         if (s->valor)
             imprimir_expr_tabla(s->valor, id_sent, siguiente_id);
-        if (s->clase == SENT_FUNCION || s->clase == SENT_CONDICIONAL)
+        if (s->clase == SENT_PARA) {
+            if (s->inicializacion)
+                imprimir_lista_tabla(s->inicializacion, id_sent, siguiente_id);
+            imprimir_lista_tabla(s->cuerpo, id_sent, siguiente_id);
+            if (s->actualizacion)
+                imprimir_lista_tabla(s->actualizacion, id_sent, siguiente_id);
+        } else if (s->clase == SENT_FUNCION || s->clase == SENT_CONDICIONAL ||
+                   s->clase == SENT_MIENTRAS)
             imprimir_lista_tabla(s->cuerpo, id_sent, siguiente_id);
         if (s->clase == SENT_CONDICIONAL && s->alternativa)
             imprimir_lista_tabla(s->alternativa, id_sent, siguiente_id);
