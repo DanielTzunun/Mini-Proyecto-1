@@ -1,0 +1,25 @@
+variable:entero[] numeros = [34, 12, 89, 5, 67, 23, 91, 4, 50, 18];
+variable:entero mayor = numeros[0];
+variable:entero menor = numeros[0];
+variable:entero indice_mayor = 0;
+variable:entero indice_menor = 0;
+
+para (variable:entero i = 1; i < 10; guardar i + 1 en i) {
+    if (numeros[i] > mayor) {
+        guardar numeros[i] en mayor;
+        guardar i en indice_mayor;
+    }
+    if (numeros[i] < menor) {
+        guardar numeros[i] en menor;
+        guardar i en indice_menor;
+    }
+}
+
+mostrar "Mayor:";
+mostrar mayor;
+mostrar "Indice del mayor:";
+mostrar indice_mayor;
+mostrar "Menor:";
+mostrar menor;
+mostrar "Indice del menor:";
+mostrar indice_menor;

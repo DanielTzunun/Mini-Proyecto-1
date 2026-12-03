@@ -2,6 +2,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
+#include <limits.h>
+#include <math.h>
 #include "runtime_interno.h"
 #include "utils.h"
 
@@ -27,14 +30,16 @@ static int aplicar_comparacion(const Valor* a, const Valor* b,
         return 1;
     }
 
-    if (a->clase != VAL_ENTERO || b->clase != VAL_ENTERO) {
-        error_runtime(0, "el operador '%s' requiere valores enteros", operador);
+    if ((a->clase != VAL_ENTERO && a->clase != VAL_DECIMAL) ||
+        (b->clase != VAL_ENTERO && b->clase != VAL_DECIMAL)) {
+        error_runtime(0, "el operador '%s' requiere valores numericos", operador);
         return 0;
     }
-    if (strcmp(operador, ">") == 0) *resultado = a->entero > b->entero;
-    else if (strcmp(operador, "<") == 0) *resultado = a->entero < b->entero;
-    else if (strcmp(operador, ">=") == 0) *resultado = a->entero >= b->entero;
-    else if (strcmp(operador, "<=") == 0) *resultado = a->entero <= b->entero;
+    double x = valor_a_decimal(a), y = valor_a_decimal(b);
+    if (strcmp(operador, ">") == 0) *resultado = x > y;
+    else if (strcmp(operador, "<") == 0) *resultado = x < y;
+    else if (strcmp(operador, ">=") == 0) *resultado = x >= y;
+    else if (strcmp(operador, "<=") == 0) *resultado = x <= y;
     else {
         error_runtime(0, "operador de comparacion desconocido '%s'", operador);
         return 0;
@@ -110,6 +115,19 @@ int evaluar_expresion(const Expr* e, Valor* salida) {
             *salida = valor_entero(atoi(e->texto));
             return 1;
 
+        case EXPR_DECIMAL:
+        {
+            errno = 0;
+            char* fin = NULL;
+            double numero = strtod(e->texto, &fin);
+            if (errno || fin == e->texto || *fin || !isfinite(numero)) {
+                error_runtime(e->linea, "literal decimal fuera de rango");
+                return 0;
+            }
+            *salida = valor_decimal(numero);
+            return 1;
+        }
+
         case EXPR_MENSAJE: {
             char* texto = sin_comillas(e->texto);
             *salida = valor_texto(VAL_MENSAJE, texto);
@@ -153,27 +171,69 @@ int evaluar_expresion(const Expr* e, Valor* salida) {
                 return 0;
             }
 
-            if (izquierda.clase != VAL_ENTERO || derecha.clase != VAL_ENTERO) {
-                error_runtime(e->linea, "el operador '%s' requiere valores enteros", e->texto);
+            if ((izquierda.clase != VAL_ENTERO && izquierda.clase != VAL_DECIMAL) ||
+                (derecha.clase != VAL_ENTERO && derecha.clase != VAL_DECIMAL)) {
+                error_runtime(e->linea, "el operador '%s' requiere valores numericos", e->texto);
+                valor_liberar(&izquierda);
+                valor_liberar(&derecha);
+                return 0;
+            }
+            if (strcmp(e->texto, "%") == 0 &&
+                (izquierda.clase != VAL_ENTERO || derecha.clase != VAL_ENTERO)) {
+                error_runtime(e->linea, "el operador '%%' requiere valores enteros");
                 valor_liberar(&izquierda);
                 valor_liberar(&derecha);
                 return 0;
             }
 
+            int decimal = izquierda.clase == VAL_DECIMAL || derecha.clase == VAL_DECIMAL;
+            double x = valor_a_decimal(&izquierda), y = valor_a_decimal(&derecha);
             int resultado = 0;
-            if (strcmp(e->texto, "+") == 0) resultado = izquierda.entero + derecha.entero;
-            else if (strcmp(e->texto, "-") == 0) resultado = izquierda.entero - derecha.entero;
-            else if (strcmp(e->texto, "*") == 0) resultado = izquierda.entero * derecha.entero;
+            double resultado_decimal = 0;
+            if (strcmp(e->texto, "+") == 0) {
+                if (decimal) resultado_decimal = x + y;
+                else resultado = izquierda.entero + derecha.entero;
+            }
+            else if (strcmp(e->texto, "-") == 0) {
+                if (decimal) resultado_decimal = x - y;
+                else resultado = izquierda.entero - derecha.entero;
+            }
+            else if (strcmp(e->texto, "*") == 0) {
+                if (decimal) resultado_decimal = x * y;
+                else resultado = izquierda.entero * derecha.entero;
+            }
             else if (strcmp(e->texto, "/") == 0) {
-                if (derecha.entero == 0) {
+                if (y == 0.0) {
                     error_runtime(e->linea, "no se puede dividir entre cero");
                     valor_liberar(&izquierda);
                     valor_liberar(&derecha);
                     return 0;
                 }
-                resultado = izquierda.entero / derecha.entero;
+                if (!decimal && izquierda.entero == INT_MIN && derecha.entero == -1) {
+                    error_runtime(e->linea, "resultado de division fuera del rango entero");
+                    valor_liberar(&izquierda);
+                    valor_liberar(&derecha);
+                    return 0;
+                }
+                if (decimal) resultado_decimal = x / y;
+                else resultado = izquierda.entero / derecha.entero;
+            } else if (strcmp(e->texto, "%") == 0) {
+                if (derecha.entero == 0) {
+                    error_runtime(e->linea, "no se puede calcular modulo entre cero");
+                    valor_liberar(&izquierda);
+                    valor_liberar(&derecha);
+                    return 0;
+                }
+                resultado = izquierda.entero == INT_MIN && derecha.entero == -1
+                                ? 0 : izquierda.entero % derecha.entero;
             } else {
                 error_runtime(e->linea, "operador aritmetico desconocido '%s'", e->texto);
+                valor_liberar(&izquierda);
+                valor_liberar(&derecha);
+                return 0;
+            }
+            if (decimal && !isfinite(resultado_decimal)) {
+                error_runtime(e->linea, "resultado decimal fuera de rango");
                 valor_liberar(&izquierda);
                 valor_liberar(&derecha);
                 return 0;
@@ -181,19 +241,21 @@ int evaluar_expresion(const Expr* e, Valor* salida) {
 
             valor_liberar(&izquierda);
             valor_liberar(&derecha);
-            *salida = valor_entero(resultado);
+            *salida = decimal ? valor_decimal(resultado_decimal) : valor_entero(resultado);
             return 1;
         }
 
         case EXPR_NEGATIVO: {
             Valor operando = {0};
             if (!evaluar_expresion(e->izquierda, &operando)) return 0;
-            if (operando.clase != VAL_ENTERO) {
-                error_runtime(e->linea, "el operador unario '-' requiere un valor entero");
+            if (operando.clase != VAL_ENTERO && operando.clase != VAL_DECIMAL) {
+                error_runtime(e->linea, "el operador unario '-' requiere un valor numerico");
                 valor_liberar(&operando);
                 return 0;
             }
-            *salida = valor_entero(-operando.entero);
+            *salida = operando.clase == VAL_DECIMAL
+                          ? valor_decimal(-operando.decimal)
+                          : valor_entero(-operando.entero);
             valor_liberar(&operando);
             return 1;
         }
@@ -219,8 +281,18 @@ int evaluar_expresion(const Expr* e, Valor* salida) {
 
         case EXPR_OR: {
             Valor izquierda = {0};
-            Valor derecha = {0};
             if (!evaluar_expresion(e->izquierda, &izquierda)) return 0;
+            if (izquierda.clase != VAL_VERACIDAD) {
+                error_runtime(e->linea, "el operador 'or' requiere valores de tipo veracidad");
+                valor_liberar(&izquierda);
+                return 0;
+            }
+            if (izquierda.booleano) {
+                *salida = valor_booleano(1);
+                valor_liberar(&izquierda);
+                return 1;
+            }
+            Valor derecha = {0};
             if (!evaluar_expresion(e->derecha, &derecha)) {
                 valor_liberar(&izquierda);
                 return 0;
@@ -234,6 +306,36 @@ int evaluar_expresion(const Expr* e, Valor* salida) {
             }
 
             *salida = valor_booleano(izquierda.booleano || derecha.booleano);
+            valor_liberar(&izquierda);
+            valor_liberar(&derecha);
+            return 1;
+        }
+
+        case EXPR_AND: {
+            Valor izquierda = {0};
+            if (!evaluar_expresion(e->izquierda, &izquierda)) return 0;
+            if (izquierda.clase != VAL_VERACIDAD) {
+                error_runtime(e->linea, "el operador 'and' requiere valores de tipo veracidad");
+                valor_liberar(&izquierda);
+                return 0;
+            }
+            if (!izquierda.booleano) {
+                *salida = valor_booleano(0);
+                valor_liberar(&izquierda);
+                return 1;
+            }
+            Valor derecha = {0};
+            if (!evaluar_expresion(e->derecha, &derecha)) {
+                valor_liberar(&izquierda);
+                return 0;
+            }
+            if (derecha.clase != VAL_VERACIDAD) {
+                error_runtime(e->linea, "el operador 'and' requiere valores de tipo veracidad");
+                valor_liberar(&izquierda);
+                valor_liberar(&derecha);
+                return 0;
+            }
+            *salida = valor_booleano(derecha.booleano);
             valor_liberar(&izquierda);
             valor_liberar(&derecha);
             return 1;

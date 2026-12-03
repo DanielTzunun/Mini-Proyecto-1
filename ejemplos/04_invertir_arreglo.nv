@@ -1,0 +1,18 @@
+variable:mensaje[] palabras = [];
+variable:mensaje[] invertidas = [];
+
+para (variable:entero i = 0; i < 6; guardar i + 1 en i) {
+    variable:mensaje palabra = "";
+    mostrar "Ingresa una palabra:";
+    leer palabra;
+    agregar palabra en palabras;
+}
+
+para (variable:entero i = 0; i < 6; guardar i + 1 en i) {
+    agregar palabras[5 - i] en invertidas;
+}
+
+mostrar "Arreglo original:";
+mostrar palabras;
+mostrar "Arreglo invertido:";
+mostrar invertidas;

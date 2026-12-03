@@ -27,10 +27,14 @@
 %token T_QUITAR    "quitar"
 %token T_DE        "de"
 %token T_MOSTRAR   "mostrar"
+%token T_LEER      "leer"
 %token T_FUNCION   "funcion"
 %token T_IF        "if"
 %token T_ELSE      "else"
+%token T_PARA      "para"
+%token T_MIENTRAS  "mientras"
 %token T_OR        "or"
+%token T_AND       "and"
 %token T_IGUAL     "=="
 %token T_DISTINTO  "!="
 %token T_MAYOR     ">"
@@ -40,6 +44,7 @@
 %token <tipo> T_TIPO    "tipo de dato"
 %token <str>  T_ID      "identificador"
 %token <str>  T_ENTERO  "numero entero"
+%token <str>  T_DECIMAL "numero decimal"
 %token <str>  T_MENSAJE "mensaje"
 %token <str>  T_SIGNO   "signo"
 %token <str>  T_BOOL    "verdadero/falso"
@@ -47,12 +52,13 @@
 %type <tipo> tipo_declarado
 %type <expr> expresion condicion lista_expresiones
 %type <sent> sentencia sentencia_bloque declaracion asignacion funcion llamada
-%type <sent> bloque_funcion condicional agregar quitar mostrar
+%type <sent> bloque_funcion condicional agregar quitar mostrar leer ciclo_para ciclo_mientras
 
 %left T_OR
+%left T_AND
 %nonassoc T_IGUAL T_DISTINTO T_MAYOR T_MENOR T_MAYOR_IGUAL T_MENOR_IGUAL
 %left '+' '-'
-%left '*' '/'
+%left '*' '/' '%'
 %precedence NEG
 %precedence '['
 
@@ -72,6 +78,9 @@ sentencia
     | agregar ';'               { $$ = $1; }
     | quitar ';'                { $$ = $1; }
     | mostrar ';'               { $$ = $1; }
+    | leer ';'                  { $$ = $1; }
+    | ciclo_para                { $$ = $1; }
+    | ciclo_mientras            { $$ = $1; }
     | error ';'                 { yyerrok; $$ = NULL; }   /* recuperacion de errores */
     ;
 
@@ -83,6 +92,9 @@ sentencia_bloque
     | agregar ';'               { $$ = $1; }
     | quitar ';'                { $$ = $1; }
     | mostrar ';'               { $$ = $1; }
+    | leer ';'                  { $$ = $1; }
+    | ciclo_para                { $$ = $1; }
+    | ciclo_mientras            { $$ = $1; }
     ;
 
 funcion
@@ -103,6 +115,16 @@ condicional
         { $$ = nueva_condicional($3, $6, $10, @1.first_line); }
     ;
 
+ciclo_para
+    : T_PARA '(' declaracion ';' condicion ';' asignacion ')' '{' bloque_funcion '}'
+        { $$ = nueva_para($3, $5, $7, $10, @1.first_line); }
+    ;
+
+ciclo_mientras
+    : T_MIENTRAS '(' condicion ')' '{' bloque_funcion '}'
+        { $$ = nueva_mientras($3, $6, @1.first_line); }
+    ;
+
 llamada
     : T_ID '(' ')'
         { $$ = nueva_llamada($1, @1.first_line); }
@@ -121,6 +143,11 @@ quitar
 mostrar
     : T_MOSTRAR condicion
         { $$ = nueva_mostrar($2, @1.first_line); }
+    ;
+
+leer
+    : T_LEER T_ID
+        { $$ = nueva_leer($2, @1.first_line); }
     ;
 
 tipo_declarado
@@ -144,6 +171,7 @@ asignacion
 
 expresion
     : T_ENTERO   { $$ = nueva_expr(EXPR_ENTERO,    $1, @1.first_line, TIPO_ENTERO); }
+    | T_DECIMAL  { $$ = nueva_expr(EXPR_DECIMAL,   $1, @1.first_line, TIPO_DECIMAL); }
     | T_MENSAJE  { $$ = nueva_expr(EXPR_MENSAJE,   $1, @1.first_line, TIPO_MENSAJE); }
     | T_SIGNO    { $$ = nueva_expr(EXPR_SIGNO,     $1, @1.first_line, TIPO_SIGNO); }
     | T_BOOL     { $$ = nueva_expr(EXPR_VERACIDAD, $1, @1.first_line, TIPO_VERACIDAD); }
@@ -156,6 +184,8 @@ expresion
                  { $$ = nueva_expr_binaria(EXPR_ARITMETICA, copiar_cadena("*"), $1, $3, @2.first_line); }
     | expresion '/' expresion
                  { $$ = nueva_expr_binaria(EXPR_ARITMETICA, copiar_cadena("/"), $1, $3, @2.first_line); }
+    | expresion '%' expresion
+                 { $$ = nueva_expr_binaria(EXPR_ARITMETICA, copiar_cadena("%"), $1, $3, @2.first_line); }
     | '-' expresion %prec NEG
                  { $$ = nueva_expr_unaria(EXPR_NEGATIVO, copiar_cadena("-"), $2, @1.first_line); }
     | '(' expresion ')'
@@ -191,6 +221,8 @@ condicion
         { $$ = nueva_expr_binaria(EXPR_COMPARACION, copiar_cadena("<="), $1, $3, @2.first_line); }
     | condicion T_OR condicion
         { $$ = nueva_expr_binaria(EXPR_OR, copiar_cadena("or"), $1, $3, @2.first_line); }
+    | condicion T_AND condicion
+        { $$ = nueva_expr_binaria(EXPR_AND, copiar_cadena("and"), $1, $3, @2.first_line); }
     ;
 
 %%

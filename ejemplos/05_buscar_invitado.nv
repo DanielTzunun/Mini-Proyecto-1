@@ -1,0 +1,21 @@
+variable:mensaje[] invitados = ["Ana", "Luis", "Marta", "Pedro", "Sofia", "Diego", "Elena"];
+variable:mensaje buscado = "";
+variable:veracidad encontrado = falso;
+variable:entero asiento = 0;
+
+mostrar "Ingresa el nombre del invitado:";
+leer buscado;
+
+para (variable:entero i = 0; i < 7; guardar i + 1 en i) {
+    if (invitados[i] == buscado) {
+        guardar verdadero en encontrado;
+        guardar i + 1 en asiento;
+    }
+}
+
+if (encontrado) {
+    mostrar "Acceso permitido. Asiento:";
+    mostrar asiento;
+} else {
+    mostrar "No se encuentra en la lista";
+}

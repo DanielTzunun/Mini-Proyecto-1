@@ -1,0 +1,27 @@
+variable:entero[] numeros = [];
+variable:entero pares = 0;
+variable:entero impares = 0;
+variable:entero suma_pares = 0;
+
+para (variable:entero i = 0; i < 8; guardar i + 1 en i) {
+    variable:entero numero = 0;
+    mostrar "Ingresa un numero entero:";
+    leer numero;
+    agregar numero en numeros;
+}
+
+para (variable:entero i = 0; i < 8; guardar i + 1 en i) {
+    if (numeros[i] % 2 == 0) {
+        guardar pares + 1 en pares;
+        guardar suma_pares + numeros[i] en suma_pares;
+    } else {
+        guardar impares + 1 en impares;
+    }
+}
+
+mostrar "Pares:";
+mostrar pares;
+mostrar "Impares:";
+mostrar impares;
+mostrar "Suma de pares:";
+mostrar suma_pares;

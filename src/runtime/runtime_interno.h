@@ -6,6 +6,7 @@
 
 typedef enum {
     VAL_ENTERO,
+    VAL_DECIMAL,
     VAL_MENSAJE,
     VAL_SIGNO,
     VAL_VERACIDAD,
@@ -15,6 +16,7 @@ typedef enum {
 typedef struct Valor {
     ClaseValor clase;
     int        entero;
+    double     decimal;
     char*      texto;
     int        booleano;
     Tipo       tipo_elemento;   /* solo arreglos */
@@ -38,6 +40,7 @@ extern int error_runtime_ocurrido;
 void error_runtime(int linea, const char* fmt, ...);
 
 Valor valor_entero(int v);
+Valor valor_decimal(double v);
 Valor valor_texto(ClaseValor clase, const char* texto);
 Valor valor_booleano(int v);
 Valor valor_arreglo(Tipo tipo_elemento);
@@ -50,6 +53,7 @@ int   valor_longitud(const Valor* arreglo);
 void  valor_imprimir(const Valor* v);
 int   valores_iguales(const Valor* a, const Valor* b);
 int   valor_a_entero(const Valor* v);
+double valor_a_decimal(const Valor* v);
 
 int evaluar_expresion(const Expr* e, Valor* salida);
 int ejecutar_sentencia(const Sentencia* s);

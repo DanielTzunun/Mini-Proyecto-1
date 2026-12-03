@@ -1,0 +1,27 @@
+variable:mensaje[] productos = ["Pan", "Leche", "Huevos", "Cafe", "Azucar"];
+variable:decimal[] precios = [1.50, 2.00, 3.75, 4.50, 1.80];
+variable:decimal total = 0.0;
+variable:entero opcion = 1;
+
+mostrar "Catalogo:";
+para (variable:entero i = 0; i < 5; guardar i + 1 en i) {
+    mostrar i + 1;
+    mostrar productos[i];
+    mostrar precios[i];
+}
+
+mientras (opcion != 0) {
+    mostrar "Elige un producto (1-5) o 0 para terminar:";
+    leer opcion;
+    if (opcion > 0 and opcion <= 5) {
+        guardar total + precios[opcion - 1] en total;
+        mostrar "Producto agregado.";
+    } else {
+        if (opcion != 0) {
+            mostrar "Opcion no valida.";
+        }
+    }
+}
+
+mostrar "Total a pagar:";
+mostrar total;

@@ -1,0 +1,34 @@
+{
+  "name": "nova-language-support",
+  "displayName": "Nova Language Support",
+  "description": "Diagnosticos y autocompletado basico para el lenguaje Nova.",
+  "version": "0.1.0",
+  "publisher": "nova",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "activationEvents": ["onLanguage:nova"],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "nova",
+        "aliases": ["Nova", "nova"],
+        "extensions": [".nv"]
+      }
+    ],
+    "configuration": {
+      "title": "Nova",
+      "properties": {
+        "nova.compilerPath": {
+          "type": "string",
+          "default": "nova",
+          "description": "Ruta al ejecutable del compilador Nova (relativa a la carpeta abierta o absoluta)."
+        }
+      }
+    }
+  }
+}
