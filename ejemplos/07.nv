@@ -3,7 +3,7 @@ variable:entero pin = 0;
 variable:veracidad autenticado = falso;
 variable:decimal saldo = 250.00;
 
-para (variable:entero intento = 0; intento < 3 and autenticado == falso; guardar intento + 1 en intento) {
+para (variable:entero intento = 0; intento < 3 y autenticado == falso; guardar intento + 1 en intento) {
     mostrar "Ingresa tu PIN de 4 digitos:";
     leer pin;
     if (pin == clave) {
