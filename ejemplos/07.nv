@@ -1,4 +1,4 @@
-constante:entero clave = 1234;
+constante:entero clave = 1170;
 variable:entero pin = 0;
 variable:veracidad autenticado = falso;
 variable:decimal saldo = 250.00;

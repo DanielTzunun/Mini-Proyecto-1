@@ -1,4 +1,4 @@
-variable:mensaje[] invitados = ["Ana", "Luis", "Marta", "Pedro", "Sofia", "Diego", "Elena"];
+variable:mensaje[] invitados = ["Raul", "Jaydanie", "Gustavo", "Moises", "Alexis", "Kemuel", "Hugo"];
 variable:mensaje buscado = "";
 variable:veracidad encontrado = falso;
 variable:entero asiento = 0;
